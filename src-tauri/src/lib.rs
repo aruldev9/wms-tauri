@@ -1,4 +1,4 @@
-use tauri::webview::PageLoadEvent;
+use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const MOBILE_BRIDGE_SCRIPT: &str = r#"
 (function () {
@@ -34,15 +34,47 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
   try {
     var watchTimers = {};
     var nextWatchId = 1;
+    var permPromise = null;
+
+    function ensureGeoPermission() {
+      if (permPromise) { return permPromise; }
+      permPromise = tauri.core.invoke('plugin:geolocation|check_permissions')
+        .then(function (status) {
+          if (status && (status.location === 'granted' || status.coarseLocation === 'granted')) {
+            return true;
+          }
+          return tauri.core.invoke('plugin:geolocation|request_permissions', {
+            permissions: ['location']
+          }).then(function (res) {
+            return !!(res && (res.location === 'granted' || res.coarseLocation === 'granted'));
+          });
+        })
+        .catch(function () { return true; });
+      return permPromise;
+    }
+
+    function invokePos(highAcc, timeoutMs, maxAgeMs) {
+      return tauri.core.invoke('plugin:geolocation|get_current_position', {
+        options: {
+          enableHighAccuracy: highAcc,
+          timeout: timeoutMs,
+          maximumAge: maxAgeMs
+        }
+      });
+    }
 
     function getNativePos(options) {
       var opts = options || {};
-      return tauri.core.invoke('plugin:geolocation|get_current_position', {
-        options: {
-          enableHighAccuracy: opts.enableHighAccuracy !== false,
-          timeout: typeof opts.timeout === 'number' ? opts.timeout : 15000,
-          maximumAge: typeof opts.maximumAge === 'number' ? opts.maximumAge : 0
-        }
+      var highAcc = opts.enableHighAccuracy !== false;
+      var timeoutMs = typeof opts.timeout === 'number' ? opts.timeout : 12000;
+      var maxAgeMs = typeof opts.maximumAge === 'number' ? opts.maximumAge : 5000;
+      return ensureGeoPermission().then(function () {
+        return invokePos(highAcc, timeoutMs, maxAgeMs).catch(function (err) {
+          if (highAcc) {
+            return invokePos(false, 8000, 30000);
+          }
+          throw err;
+        });
       });
     }
 
@@ -100,10 +132,23 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
-        .on_page_load(|window, payload| {
-            if matches!(payload.event(), PageLoadEvent::Finished) {
-                let _ = window.eval(MOBILE_BRIDGE_SCRIPT);
+        .setup(|app| {
+            let mut win_builder = WebviewWindowBuilder::new(
+                app,
+                "main",
+                WebviewUrl::App("index.html".into()),
+            )
+            .initialization_script(MOBILE_BRIDGE_SCRIPT);
+
+            #[cfg(desktop)]
+            {
+                win_builder = win_builder
+                    .title("Semoga Makmur")
+                    .inner_size(414.0, 896.0);
             }
+
+            win_builder.build()?;
+            Ok(())
         });
 
     #[cfg(any(target_os = "android", target_os = "ios"))]

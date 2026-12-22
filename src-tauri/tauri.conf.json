@@ -8,13 +8,7 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "Semoga Makmur",
-        "width": 414,
-        "height": 896
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }
