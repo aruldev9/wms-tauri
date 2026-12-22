@@ -69,9 +69,12 @@ jobs:
       - name: Initialize & Build iOS (unsigned)
         run: |
           npx tauri ios init --ci
-          npx tauri ios build --export-method ad-hoc || true
-          xcodebuild -workspace src-tauri/gen/apple/SemogaMakmur.xcodeproj/project.xcworkspace \
-            -scheme "SemogaMakmur_iOS" \
+          npx tauri ios build --ci --export-method release-testing || true
+          XCODEPROJ="$(ls -d src-tauri/gen/apple/*.xcodeproj | head -n 1)"
+          SCHEME="$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{flag=1;next} flag && /_iOS/{gsub(/^[ \t]+|[ \t]+$/, "", $0); print; exit}')"
+          echo "Using XCODEPROJ=$XCODEPROJ SCHEME=$SCHEME"
+          xcodebuild -project "$XCODEPROJ" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGN_IDENTITY="" \
