@@ -17,12 +17,25 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
 
   // Bridge Scanner Barcode/QR Native (sesuai kontrak mobile-scanner.js)
   if (!window.InfiNativeScanner) {
+    function ensureCameraPermission() {
+      return tauri.core.invoke('plugin:barcode-scanner|check_permissions')
+        .then(function (status) {
+          if (status && status.camera === 'granted') { return true; }
+          return tauri.core.invoke('plugin:barcode-scanner|request_permissions')
+            .then(function (res) {
+              return !!(res && res.camera === 'granted');
+            });
+        })
+        .catch(function () { return true; });
+    }
     window.InfiNativeScanner = Object.freeze({
       isAvailable: function () { return true; },
       scan: function () {
-        return tauri.core.invoke('plugin:barcode-scanner|scan', {
-          windowed: false,
-          formats: []
+        return ensureCameraPermission().then(function () {
+          return tauri.core.invoke('plugin:barcode-scanner|scan', {
+            windowed: false,
+            formats: []
+          });
         }).then(function (res) {
           return res && res.content ? res.content : '';
         });
