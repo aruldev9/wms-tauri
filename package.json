@@ -1,0 +1,24 @@
+{
+  "name": "semoga-makmur-tauri",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Semoga Makmur ERP Mobile Wrapper (iOS & Android) berbasis Tauri v2",
+  "scripts": {
+    "tauri": "tauri",
+    "android:init": "tauri android init",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build --apk",
+    "ios:init": "tauri ios init",
+    "ios:dev": "tauri ios dev",
+    "ios:build": "tauri ios build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-barcode-scanner": "^2.2.0",
+    "@tauri-apps/plugin-geolocation": "^2.2.0",
+    "@tauri-apps/plugin-os": "^2.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0"
+  }
+}

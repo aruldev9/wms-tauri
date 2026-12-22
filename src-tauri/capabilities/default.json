@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Izinkan UI web Semoga Makmur (online & XAMPP lokal) mengakses geolocation, barcode scanner, dan info OS di iOS & Android.",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "https://app.infiapp.my.id/*",
+      "https://*.infiapp.my.id/*",
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*",
+      "http://192.168.*/*",
+      "http://10.*/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "os:default",
+    "geolocation:default",
+    "barcode-scanner:default"
+  ]
+}

@@ -1,0 +1,23 @@
+[package]
+name = "semoga-makmur-tauri"
+version = "1.0.0"
+description = "Semoga Makmur ERP Mobile (iOS & Android) berbasis Tauri v2"
+authors = ["Semoga Makmur"]
+edition = "2021"
+
+[lib]
+name = "semoga_makmur_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-os = "2"
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "2"
+tauri-plugin-geolocation = "2"

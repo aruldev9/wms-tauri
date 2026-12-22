@@ -1,0 +1,84 @@
+name: Build Android & iOS (Tauri v2)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Initialize & Build Android APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
+        run: |
+          npx tauri android init
+          npx tauri android build --apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SemogaMakmur-Android-APK
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Install npm dependencies
+        run: npm install
+
+      - name: Initialize & Build iOS (unsigned)
+        run: |
+          npx tauri ios init
+          npx tauri ios build --export-method ad-hoc || true
+          xcodebuild -workspace src-tauri/gen/apple/SemogaMakmur.xcodeproj/project.xcworkspace \
+            -scheme "SemogaMakmur_iOS" \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -archivePath build/SemogaMakmur.xcarchive archive
+          mkdir -p build/Payload
+          cp -r build/SemogaMakmur.xcarchive/Products/Applications/*.app build/Payload/
+          cd build && zip -r SemogaMakmur-unsigned.ipa Payload
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SemogaMakmur-iOS-IPA
+          path: build/SemogaMakmur-unsigned.ipa
