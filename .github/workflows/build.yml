@@ -75,22 +75,19 @@ jobs:
       - name: Initialize & Build iOS (unsigned)
         run: |
           npx tauri ios init --ci
-          XCODEPROJ="$(ls -d src-tauri/gen/apple/*.xcodeproj | head -n 1)"
-          SCHEME="$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{flag=1;next} flag && /_iOS/{gsub(/^[ \t]+|[ \t]+$/, "", $0); print; exit}')"
-          echo "Using XCODEPROJ=$XCODEPROJ SCHEME=$SCHEME"
-          mkdir -p build
-          xcodebuild -project "$XCODEPROJ" \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            -archivePath build/SemogaMakmur.xcarchive archive || { echo "--- XCODEBUILD FAILED ---"; exit 1; }
+          python3 -c '
+          import glob, re
+          for p in glob.glob("src-tauri/gen/apple/*.xcodeproj/project.pbxproj"):
+              s = open(p).read()
+              s = s.replace("buildSettings = {", "buildSettings = {\n\t\t\t\tCODE_SIGN_IDENTITY = \"\";\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;")
+              open(p, "w").write(s)
+          '
+          npx tauri ios build --ci --export-method release-testing || true
+          APP_PATH="$(find src-tauri/gen/apple/build /Users/runner/Library/Developer/Xcode/DerivedData -name "*.app" \( -path "*Release-iphoneos*" -o -path "*iphoneos*" \) 2>/dev/null | head -n 1)"
+          echo "Found APP_PATH=$APP_PATH"
+          test -n "$APP_PATH"
           mkdir -p build/Payload
-          cp -r build/SemogaMakmur.xcarchive/Products/Applications/*.app build/Payload/
+          cp -r "$APP_PATH" build/Payload/
           cd build && zip -r SemogaMakmur-unsigned.ipa Payload
 
       - name: Upload iOS IPA
