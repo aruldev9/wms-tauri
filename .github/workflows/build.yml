@@ -39,16 +39,22 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
-      - name: Initialize & Build Android APK
+      - name: Initialize & Build Android APK (Signed)
         run: |
           npx tauri android init --ci
           npx tauri android build --apk
+          UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk' | head -n 1)"
+          echo "Signing $UNSIGNED_APK"
+          mkdir -p build
+          keytool -genkeypair -v -keystore /tmp/release.keystore -storepass android -alias semogamakmur -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Semoga Makmur,O=Semoga Makmur,C=ID"
+          "${ANDROID_HOME}/build-tools/34.0.0/zipalign" -f -p 4 "$UNSIGNED_APK" build/SemogaMakmur-aligned.apk
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" sign --ks /tmp/release.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias semogamakmur --out build/SemogaMakmur-Android.apk build/SemogaMakmur-aligned.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: SemogaMakmur-Android-APK
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: build/SemogaMakmur-Android.apk
 
   build-ios:
     runs-on: macos-15
@@ -69,18 +75,20 @@ jobs:
       - name: Initialize & Build iOS (unsigned)
         run: |
           npx tauri ios init --ci
-          npx tauri ios build --ci --export-method release-testing || true
           XCODEPROJ="$(ls -d src-tauri/gen/apple/*.xcodeproj | head -n 1)"
           SCHEME="$(xcodebuild -list -project "$XCODEPROJ" | awk '/Schemes:/{flag=1;next} flag && /_iOS/{gsub(/^[ \t]+|[ \t]+$/, "", $0); print; exit}')"
           echo "Using XCODEPROJ=$XCODEPROJ SCHEME=$SCHEME"
+          mkdir -p build
           xcodebuild -project "$XCODEPROJ" \
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
+            -destination "generic/platform=iOS" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            -archivePath build/SemogaMakmur.xcarchive archive
+            DEVELOPMENT_TEAM="" \
+            -archivePath build/SemogaMakmur.xcarchive archive || { echo "--- XCODEBUILD FAILED ---"; exit 1; }
           mkdir -p build/Payload
           cp -r build/SemogaMakmur.xcarchive/Products/Applications/*.app build/Payload/
           cd build && zip -r SemogaMakmur-unsigned.ipa Payload
