@@ -146,10 +146,14 @@ pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
         .setup(|app| {
+            let url = "https://app.infiapp.my.id"
+                .parse()
+                .expect("URL server tidak valid");
+            #[allow(unused_mut)]
             let mut win_builder = WebviewWindowBuilder::new(
                 app,
                 "main",
-                WebviewUrl::App("index.html".into()),
+                WebviewUrl::External(url),
             )
             .initialization_script(MOBILE_BRIDGE_SCRIPT);
 

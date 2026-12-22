@@ -42,6 +42,21 @@ jobs:
       - name: Initialize & Build Android APK (Signed)
         run: |
           npx tauri android init --ci
+          npx tauri icon src-tauri/icons/icon.png
+          python3 -c '
+          p = "src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = [
+              "<uses-permission android:name=\"android.permission.BLUETOOTH\" android:maxSdkVersion=\"30\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_ADMIN\" android:maxSdkVersion=\"30\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_CONNECT\" />",
+              "<uses-permission android:name=\"android.permission.BLUETOOTH_SCAN\" android:usesPermissionFlags=\"neverForLocation\" />",
+          ]
+          ins = "\n    ".join(x for x in perms if x not in s)
+          if ins:
+              s = s.replace("<application", "    " + ins + "\n    <application", 1)
+              open(p, "w").write(s)
+          '
           npx tauri android build --apk
           UNSIGNED_APK="$(find src-tauri/gen/android/app/build/outputs/apk -name '*-unsigned.apk' | head -n 1)"
           echo "Signing $UNSIGNED_APK"
@@ -75,8 +90,18 @@ jobs:
       - name: Initialize & Build iOS (unsigned)
         run: |
           npx tauri ios init --ci
+          npx tauri icon src-tauri/icons/icon.png
           python3 -c '
-          import glob, re
+          import glob, plistlib
+          for p in glob.glob("src-tauri/gen/apple/*/Info.plist"):
+              with open(p, "rb") as f:
+                  pl = plistlib.load(f)
+              pl.setdefault("NSBluetoothAlwaysUsageDescription", "Semoga Makmur membutuhkan Bluetooth untuk terhubung ke printer struk/resi.")
+              pl.setdefault("NSBluetoothPeripheralUsageDescription", "Semoga Makmur membutuhkan Bluetooth untuk terhubung ke printer struk/resi.")
+              pl.setdefault("NSCameraUsageDescription", "Semoga Makmur memakai kamera untuk memindai barcode dan mengambil foto.")
+              pl.setdefault("NSLocationWhenInUseUsageDescription", "Semoga Makmur memakai lokasi untuk fitur absensi dan dropship.")
+              with open(p, "wb") as f:
+                  plistlib.dump(pl, f)
           for p in glob.glob("src-tauri/gen/apple/*.xcodeproj/project.pbxproj"):
               s = open(p).read()
               s = s.replace("buildSettings = {", "buildSettings = {\n\t\t\t\tCODE_SIGN_IDENTITY = \"\";\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;")
