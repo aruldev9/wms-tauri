@@ -111,11 +111,14 @@ jobs:
               open(p, "w").write(s)
           '
           npx tauri ios build --ci --export-method release-testing || true
-          APP_PATH="$(find src-tauri/gen/apple/build /Users/runner/Library/Developer/Xcode/DerivedData -name "*.app" \( -path "*Release-iphoneos*" -o -path "*iphoneos*" \) 2>/dev/null | head -n 1)"
+          APP_PATH="$(find src-tauri/gen/apple/build /Users/runner/Library/Developer/Xcode/DerivedData -path '*/Products/Applications/*.app' -type d 2>/dev/null | head -n 1)"
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH="$(find src-tauri/gen/apple/build /Users/runner/Library/Developer/Xcode/DerivedData -name '*.app' -path '*iphoneos*' -type d 2>/dev/null | head -n 1)"
+          fi
           echo "Found APP_PATH=$APP_PATH"
-          test -n "$APP_PATH"
+          test -d "$APP_PATH"
           mkdir -p build/Payload
-          cp -r "$APP_PATH" build/Payload/
+          cp -RL "$APP_PATH" build/Payload/
           cd build && zip -r SemogaMakmur-unsigned.ipa Payload
 
       - name: Upload iOS IPA
