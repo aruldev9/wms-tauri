@@ -1,3 +1,4 @@
+
 name: Build Android & iOS (Tauri v2)
 
 on:
@@ -22,9 +23,14 @@ jobs:
 
       - name: Setup Android SDK & NDK
         run: |
-          SDK_BIN="$(command -v sdkmanager || ls -d ${ANDROID_HOME}/cmdline-tools/*/bin/sdkmanager | head -n 1)"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_BIN="$(command -v sdkmanager || ls -d ${ANDROID_SDK}/cmdline-tools/*/bin/sdkmanager | head -n 1)"
           yes | "$SDK_BIN" --licenses || true
           "$SDK_BIN" "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK}" >> "$GITHUB_ENV"
+          echo "NDK_HOME=${ANDROID_SDK}/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK}/ndk/27.0.12077973" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -34,8 +40,6 @@ jobs:
         run: npm install
 
       - name: Initialize & Build Android APK
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.0.12077973
         run: |
           npx tauri android init --ci
           npx tauri android build --apk
