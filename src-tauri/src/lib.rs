@@ -1,12 +1,16 @@
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const MOBILE_BRIDGE_SCRIPT: &str = r#"
-(function () {
+(function installBridge() {
   if (window.__semogaTauriBridgeInstalled) { return; }
-  window.__semogaTauriBridgeInstalled = true;
 
-  var tauri = window.__TAURI__;
-  if (!tauri || !tauri.core || typeof tauri.core.invoke !== 'function') { return; }
+  var invoke = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
+    || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
+  if (typeof invoke !== 'function') {
+    setTimeout(installBridge, 30);
+    return;
+  }
+  window.__semogaTauriBridgeInstalled = true;
 
   // Tandai iOS supaya safe-area & floating navbar webapp aktif otomatis
   try {
@@ -18,10 +22,10 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
   // Bridge Scanner Barcode/QR Native (sesuai kontrak mobile-scanner.js)
   if (!window.InfiNativeScanner) {
     function ensureCameraPermission() {
-      return tauri.core.invoke('plugin:barcode-scanner|check_permissions')
+      return invoke('plugin:barcode-scanner|check_permissions')
         .then(function (status) {
           if (status && status.camera === 'granted') { return true; }
-          return tauri.core.invoke('plugin:barcode-scanner|request_permissions')
+          return invoke('plugin:barcode-scanner|request_permissions')
             .then(function (res) {
               return !!(res && res.camera === 'granted');
             });
@@ -32,7 +36,7 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
       isAvailable: function () { return true; },
       scan: function () {
         return ensureCameraPermission().then(function () {
-          return tauri.core.invoke('plugin:barcode-scanner|scan', {
+          return invoke('plugin:barcode-scanner|scan', {
             windowed: false,
             formats: []
           });
@@ -47,27 +51,35 @@ const MOBILE_BRIDGE_SCRIPT: &str = r#"
   try {
     var watchTimers = {};
     var nextWatchId = 1;
-    var permPromise = null;
+    var permInFlight = null;
 
     function ensureGeoPermission() {
-      if (permPromise) { return permPromise; }
-      permPromise = tauri.core.invoke('plugin:geolocation|check_permissions')
+      if (permInFlight) { return permInFlight; }
+      permInFlight = invoke('plugin:geolocation|check_permissions')
         .then(function (status) {
           if (status && (status.location === 'granted' || status.coarseLocation === 'granted')) {
             return true;
           }
-          return tauri.core.invoke('plugin:geolocation|request_permissions', {
-            permissions: ['location']
+          return invoke('plugin:geolocation|request_permissions', {
+            permissions: ['location', 'coarseLocation']
+          }).catch(function () {
+            return invoke('plugin:geolocation|request_permissions', {
+              permissions: ['location']
+            });
           }).then(function (res) {
             return !!(res && (res.location === 'granted' || res.coarseLocation === 'granted'));
           });
         })
-        .catch(function () { return true; });
-      return permPromise;
+        .catch(function () { return false; })
+        .then(function (ok) {
+          permInFlight = null;
+          return ok;
+        });
+      return permInFlight;
     }
 
     function invokePos(highAcc, timeoutMs, maxAgeMs) {
-      return tauri.core.invoke('plugin:geolocation|get_current_position', {
+      return invoke('plugin:geolocation|get_current_position', {
         options: {
           enableHighAccuracy: highAcc,
           timeout: timeoutMs,
